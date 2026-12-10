@@ -27,11 +27,19 @@ back as well. The answer of `set` lists the settings it could not apply under `u
 | `toasts`            | boolean | `false` hides toasts                                           |
 | `autosaveIndicator` | boolean | `false` hides the "Saving world" indicator, `true` shows it    |
 | `guiScale`          | 0 to 8  | GUI scale, 0 is automatic; never saved to `options.txt`        |
+| `recipeViewer`      | boolean | `false` hides the item list of EMI, JEI and REI on screens     |
 
 `hud: false` keeps the crosshair, the action bar, the scoreboard and overlays added by other mods.
 The game shows at most the largest `guiScale` the window fits. Forge 1.20.1 never draws the
 autosave indicator, so `autosaveIndicator` has no effect there; the screen shown while leaving a
 world stays in any case.
+
+`recipeViewer` sets EMI, JEI and REI alike, whichever are loaded, and puts each back to its own
+state with the reset. EMI's config and recipe tree buttons hide with the item list, even when its
+config shows them always. Without any of them `set` reports it as unsupported. Every render settings
+answer lists the loaded viewers under `recipeViewers`, each with `viewer` and `visible`, so a scene
+can check what the player would see. Client test sessions hide the item list by default; set
+`recipeViewer: true` in `withRenderSettings` to keep it.
 
 ### World look
 
@@ -93,7 +101,8 @@ Without `pointer` and `autosaveIndicator`, `show_pointer` and `show_autosave_ind
 cycle. `hud: "hidden"` hides the whole GUI as F1 does, chat included, also behind an open screen.
 This equals `gui: false` of `render.settings`, not `hud: false`.
 
-`preset: "vanilla"` takes no other parameter and puts back every setting except `guiScale`. The end
+`preset: "vanilla"` takes no other parameter and puts back every setting except `guiScale` and
+`recipeViewer`. The end
 of the session that asked for the profile does the same.
 
 ### From a test
@@ -105,7 +114,7 @@ the named keys and applies the session settings again.
 CLIENT.renderSettings(Parameters.of().with("hud", false).with("actionBar", false));
 ```
 
-A client test session starts with `chat` and `toasts` off and a clear noon, see
+A client test session starts with `chat`, `toasts` and `recipeViewer` off and a clear noon, see
 [Test Runner](Test-Runner#around-every-test). `withRenderSettings` on the builder changes these
 defaults for the whole session, for example to show the chat again:
 

@@ -145,13 +145,13 @@ VarInt length, then the payload. Nothing comes before it.
 
 ### Payload
 
-Big-endian, as Java's `DataOutputStream` writes it, at most 8192 bytes. A string is an unsigned
+Big-endian, as Java's `DataOutputStream` writes it, at most 30720 bytes. A string is an unsigned
 16-bit byte length and UTF-8 bytes, at most 256 bytes in the messages below. A list is an unsigned
 byte count, at most 16, followed by its strings. The first byte names the message:
 
 | Byte | Message      | Direction        | Fields                                                  |
 |------|--------------|------------------|---------------------------------------------------------|
-| `0`  | `hello`      | client to server | `int` protocol, currently `5`                           |
+| `0`  | `hello`      | client to server | `int` protocol, currently `6`                           |
 | `1`  | `grant`      | server to client | `int` protocol, list of capability ids, string grant id |
 | `2`  | `revocation` | server to client | string grant id, string reason                          |
 | `3`  | `request`    | client to server | string grant id, `int` request id, byte type, fields    |
@@ -175,8 +175,8 @@ waits 5 seconds for each one. The toolkit's own servers refuse more than 10 requ
 and player with `RATE_LIMITED`, see [Request limits](Configuration#request-limits). The other
 request and response types are defined in `CoopPayloadCodec` of the core.
 
-A `hello` on the wire is `05 00 00 00 00 05`: the VarInt length 5, the message byte `0` and the
-protocol `5`.
+A `hello` on the wire is `05 00 00 00 00 06`: the VarInt length 5, the message byte `0` and the
+protocol `6`.
 
 ## Joining a server from a test
 

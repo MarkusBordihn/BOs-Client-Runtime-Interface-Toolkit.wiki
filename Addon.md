@@ -102,7 +102,8 @@ every field, like the core commands (see [WebSocket API](WebSocket-API)).
 | `addon.timeline` | `.start`, `.get`, `.pause`, `.resume`, `.await`, `.cancel`            |
 
 A command is the capability name plus the suffix, so `addon.camera` with `.play` is
-`addon.camera.play`. All three capabilities have version `1.0` and are marked experimental.
+`addon.camera.play`. `addon.camera` has version `1.1`, the other two `1.0`; all three are marked
+experimental.
 
 ## Safety rules
 

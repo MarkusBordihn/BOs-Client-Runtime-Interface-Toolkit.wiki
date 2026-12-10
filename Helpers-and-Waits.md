@@ -131,7 +131,29 @@ for a widget all take one.
 | `By.fromPackage(package)`                   | any widget class in that package or below  |
 
 Roles are `button`, `checkbox`, `slider`, `editbox`, `list`, `listentry`, `tab`, `cycle`, `image`,
-`container` and `unknown`, as `state.gui.get` reports them.
+`container`, `region` and `unknown`, as `state.gui.get` reports them.
+
+### Regions a mod draws itself
+
+Cells, doors or tabs that a screen draws itself are no widgets, so `state.gui.get` cannot see them.
+A mod makes them addressable by registering regions for its screen class on the client:
+
+```java
+GuiRegions.INSTANCE.register(RewardScreen.class, screen -> List.of(
+    GuiRegions.withText(
+        GuiRegion.of("daily_rewards:day_3", screen.dayLeft(3), screen.dayTop(3), 24, 24),
+        Component.translatable("daily_rewards.day", 3))
+        .withValue(screen.isClaimed(3) ? "claimed" : "open")
+        .withEnabled(screen.isClaimable(3))));
+```
+
+The provider runs on every screen inspection, so the bounds follow the layout. They are GUI-scaled
+screen coordinates. A region is listed after the widgets with its id, role `region` (or the one set
+with `withRole`), text, tooltip, value and enabled state, and works with every locator above,
+`Until.widgetPresent` and `Until.widgetEnabled` included. A click reaches the screen at the centre
+of the region, the way a player's click does. Ids are a mod id and a path such as
+`daily_rewards:day_3`; a second region with a taken id is skipped and logged once. Register from
+client-only code that runs only when the toolkit is loaded, so the mod still starts without it.
 
 `locator.and(other)` needs both to match, and `withIndex(n)` on any locator picks the n-th match,
 counted from 0.

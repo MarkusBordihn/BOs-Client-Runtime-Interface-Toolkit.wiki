@@ -48,7 +48,16 @@ PNG text and needs a loaded world.
 | `withSpace(Space)`                    | Picks the space, `GUI` (default) or `WINDOW`.              |
 | `withMaximumWidth(width)`             | Limits the image width; `0` (default) keeps the size.      |
 | `withCropRegion(x, y, width, height)` | Keeps only that region.                                    |
+| `withCropToScreen()`                  | Keeps only the panel of the open screen.                   |
 | `withParkedCursor(boolean)`           | Parks the cursor in the top left corner first.             |
+
+`withCropToScreen()` (`cropTo: "screen"`) cuts away the world behind the open screen, so rain, mobs
+or the day time cannot change the image. It knows the panel of every container screen, such as an
+inventory or a chest, and of a mod screen that keeps its panel in `int` fields named `leftPos`,
+`topPos`, `imageWidth` and `imageHeight`, as the vanilla containers do. Other screens, such as the
+options or the pause screen, have no panel; their image stays whole. The answer's `image.crop` names
+the region the image was cut from and is absent for a whole frame. An open recipe book lies outside
+the panel and is cut away.
 
 The cursor is only parked while a screen is open. `withScreenshotOptions` on the builder makes the
 options the default for `saveScreenshot(label)` and `retainFrame()`.
@@ -88,9 +97,14 @@ CLIENT.assertChangedIn(baseline, CompareOptions.DEFAULT.withAwaitStable(3), Scre
 |-------------------------------------------------------------|---------------------------------------------|
 | `withTolerance(tolerance)`                                  | Per color channel, 0 to 255, default 0.     |
 | `withRegion(x, y, width, height)`                           | Compares only that region.                  |
+| `withRegionToScreen()`                                      | Compares only the baseline's screen panel.  |
 | `withAwaitStable(frames)`                                   | Waits for a stable frame first.             |
 | `withAwaitChangedRatioAbove`, `withAwaitChangedRatioAtMost` | Waits for a changed ratio first.            |
 | `withRetainedFrame(boolean)`                                | Keeps the new frame as a later baseline.    |
+
+`withRegionToScreen()` (`regionTo: "screen"`) uses the screen panel visible in the baseline and
+refuses a baseline without one. A baseline taken with `withCropToScreen()` already
+compares only the panel.
 
 ## Overview sheets
 

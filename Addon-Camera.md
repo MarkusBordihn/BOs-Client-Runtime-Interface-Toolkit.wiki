@@ -40,22 +40,30 @@ A new `detach` replaces the current view and cancels a running path.
 ## Facing a point or an entity
 
 `lookAt` turns the view to a target in every frame and overrides `yaw` and `pitch`. It takes a
-point or an entity:
+point, an entity or an entity with a scoreboard tag:
 
 ```json
 {"lookAt": {"x": 0.5, "y": 64.0, "z": 0.5}}
 {"lookAt": {"entity": "3f1c2a9e-5b7d-4c11-9a0e-2d6f8b4e7c10", "anchor": "center"}}
+{"lookAt": {"tag": "hero"}}
 ```
 
 | Field         | Default | Meaning                                                               |
 |---------------|---------|-----------------------------------------------------------------------|
 | `x`, `y`, `z` | -       | A point in the world.                                                 |
 | `entity`      | -       | The UUID of an entity the client has loaded.                          |
+| `tag`         | -       | A scoreboard tag, as `/tag` adds it, instead of `entity`.             |
 | `anchor`      | `eyes`  | `eyes` faces the entity's eye height, `center` the middle of its box. |
 
 The entity must be loaded when the command starts, or it is refused with
 `No entity <uuid> is loaded near the player.` If it disappears later, the view holds its last
 known position and `targetLost` in the state turns `true` until the entity is back.
+
+A `tag` is looked up once, when the command starts: exactly one loaded entity in the player's
+dimension must carry it, otherwise the command is refused with `INVALID_PARAMS`. Scoreboard tags
+only exist on the server, so this works in singleplayer worlds, where the camera runs anyway. Tag
+the entity in the scene setup, for example with `/tag @e[type=zombie,limit=1,sort=nearest] add
+hero`.
 
 With the test runner:
 
@@ -84,21 +92,36 @@ With `"mode": "follow"` the view keeps a fixed offset from an entity and moves w
             "offset": {"x": 0, "y": 2, "z": -5}, "smoothingTicks": 10}}
 ```
 
-| Parameter        | Type    | Default | Meaning                                                  |
-|------------------|---------|---------|----------------------------------------------------------|
-| `entity`         | string  | -       | Required: the UUID of a loaded entity to follow.         |
-| `offset`         | object  | -       | Required: `x`, `y` and `z` added to the anchor point.    |
-| `anchor`         | string  | `eyes`  | `eyes` or `center`, the point the offset starts from.    |
-| `smoothingTicks` | integer | `0`     | `0` to `200`: how many ticks the view trails the entity. |
-| `lookAt`         | object  | none    | What the view faces; without it, the followed entity.    |
-| `showPlayer`     | boolean | `false` | Draws the player in the view.                            |
+| Parameter            | Type    | Default | Meaning                                                           |
+|----------------------|---------|---------|-------------------------------------------------------------------|
+| `entity`             | string  | -       | The UUID of a loaded entity to follow; this or `tag`.             |
+| `tag`                | string  | -       | A scoreboard tag carried by exactly one entity; this or `entity`. |
+| `offset`             | object  | -       | Required: `x`, `y` and `z` added to the anchor point.             |
+| `offsetSpace`        | string  | `world` | `world`, `body` or `head`, see below.                             |
+| `anchor`             | string  | `eyes`  | `eyes` or `center`, the point the offset starts from.             |
+| `smoothingTicks`     | integer | `0`     | `0` to `200`: how many ticks the view trails the entity.          |
+| `lookSmoothingTicks` | integer | `0`     | `0` to `200`: how many ticks the direction trails.                |
+| `avoidBlocks`        | boolean | `false` | Keeps the view in front of blocks, see below.                     |
+| `lookAt`             | object  | none    | What the view faces; without it, the followed entity.             |
+| `showPlayer`         | boolean | `false` | Draws the player in the view.                                     |
 
-The offset is in world axes: `"z": -5` is always 5 blocks to the north, whichever way the entity
-turns. `yaw` and `pitch` are not used; the view faces `lookAt` or the followed entity.
+With `offsetSpace` `world` the offset is in world axes: `"z": -5` is always 5 blocks to the north,
+whichever way the entity turns. With `body` or `head` the offset turns with the entity's body or
+head, like `^ ^ ^` in commands: `x` is to its left, `y` up and `z` forward. `"z": -5` is then a
+chase camera 5 blocks behind it, `{"x": -1, "y": 0.5, "z": -2}` an over-the-shoulder view. `body`
+turns calmer than `head`, which follows every glance. `yaw` and `pitch` are not used; the view
+faces `lookAt` or the followed entity.
 
 With `smoothingTicks` `0` the view sticks to the entity. A higher value moves it part of the way
 every tick, so it lags behind and comes to rest after a stop. If the followed entity disappears,
 the view stays at its last position and `targetLost` turns `true`.
+
+`lookSmoothingTicks` does the same for the direction: with `0` the view faces its target in every
+frame, a higher value lets it turn after a fast move instead of snapping.
+
+With `avoidBlocks` the view moves closer to the anchor point when blocks stand between them, like
+the vanilla third person view, and back out once the way is clear. Without it, the view can end
+up inside or behind a wall.
 
 ## Camera paths
 
@@ -263,6 +286,7 @@ To move the camera together with other actions in one scene, put the camera comm
 | Code                     | When                                                                       |
 |--------------------------|----------------------------------------------------------------------------|
 | `INVALID_PARAMS`         | A missing or wrong parameter, or a position or entity that is not loaded.  |
+|                          | Also when no or more than one entity carries a `tag`.                      |
 | `POLICY_DENIED`          | Not in singleplayer, or no world is loaded.                                |
 | `CAPABILITY_UNAVAILABLE` | The world was left before the command ran on the client tick.              |
 | `QUEUE_FULL`             | The client tick task queue is full.                                        |

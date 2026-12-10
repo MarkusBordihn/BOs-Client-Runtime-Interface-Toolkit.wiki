@@ -129,6 +129,14 @@ A kept world gets the game mode and the game rules of the setup, and a falling p
 the first spot they stood on. `ensureWorld` and `recreateWorld` wait until the player stands, swims
 or flies. `ensureWorld` refuses to run while the client is on a multiplayer server.
 
+`openWorld(name)` and `openWorldByLevelId(levelId)` open a saved singleplayer world, such as a
+prepared showcase map, and `reopenWorld()` leaves the loaded world and enters it again, for example
+in the middle of a recording. All three leave a loaded world first, wait until the player is in the
+world and pin the session's world values. `savedWorlds()` lists the saves with name, game mode,
+version and `availability`; a world that is `locked`, `incompatible`, `needs_conversion` or saved by
+a `newer_version` is refused instead of being opened. Two saves sharing a name are refused by name;
+open one of them by level id.
+
 Without its own value, the runner turns `sendCommandFeedback` and `doMobSpawning` off. The latter
 only stops natural spawning; spawn eggs, `/summon` and spawners still work. A wait for an entity to
 appear that times out mentions this once per run.
@@ -140,7 +148,8 @@ the game or the title screen, releases held input and returns the settings the t
 through `renderSettings` to the session defaults. Entities from `spawnEntity` and areas from `fill`
 are removed as well.
 
-Chat and toasts stay hidden for the whole session, so they never reach a screenshot. Every world
+Chat, toasts and the item list of EMI, JEI or REI stay hidden for the whole session, so they never
+reach a screenshot. Every world
 the session uses stays at a clear noon: `dayTime` 6000, `weather` `clear`, `daylightCycle` and
 `weatherCycle` off. These world values are pinned again after `ensureWorld`, `recreateWorld` and
 every test.

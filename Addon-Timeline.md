@@ -251,16 +251,17 @@ Once the timeline completes, fails or is cancelled, the keys it set go back to t
 A `command` entry can run nearly every command. These are refused when the timeline starts,
 because they would change the session, the run or the world the timeline runs in:
 
-| Refused                                      | Instead                                   |
-|----------------------------------------------|-------------------------------------------|
-| `wait.until`                                 | a `waitUntil` entry                       |
-| `run.begin`, `run.end`                       | open and end the run outside the timeline |
-| `session.label`, `session.rotate`            |                                           |
-| `events.subscribe`, `events.unsubscribe`     |                                           |
-| `companion.subscribe`                        |                                           |
-| `browser.pair`, `browser.revoke`             |                                           |
-| `world.create`, `world.leave`, `client.quit` |                                           |
-| every `addon.timeline.*` command             |                                           |
+| Refused                                                   | Instead                                   |
+|-----------------------------------------------------------|-------------------------------------------|
+| `wait.until`                                              | a `waitUntil` entry                       |
+| `run.begin`, `run.end`                                    | open and end the run outside the timeline |
+| `session.label`, `session.rotate`                         |                                           |
+| `events.subscribe`, `events.unsubscribe`                  |                                           |
+| `companion.subscribe`                                     |                                           |
+| `browser.pair`, `browser.revoke`                          |                                           |
+| `world.create`, `world.open`, `world.join`, `world.leave` |                                           |
+| `client.quit`                                             |                                           |
+| every `addon.timeline.*` command                          |                                           |
 
 `run.checkpoint`, `recording.start`, `recording.marker` and `recording.stop` are allowed. Every
 entry goes through the access policy, counts against the session's
