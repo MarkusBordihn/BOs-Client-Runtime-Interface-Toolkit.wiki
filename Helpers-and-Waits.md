@@ -28,6 +28,9 @@ Both run only commands a mod released to the toolkit or `withAllowedCommands` na
 | `holdAttack(holdTicks)`, `holdUse(holdTicks)`   | Holds that button for up to 600 ticks, returns a `HeldInput`.   |
 | `mineBlock(x, y, z, holdTicks)`                 | Aims at a block and holds the attack button until it is air.    |
 
+In a world without an open screen, keys and bindings go through the game's own key handler, as a
+real key press does, so mod key handlers that listen to Forge's `InputEvent.Key` react as well.
+
 A `HeldInput` releases its key or button on `close()`, for the attack and use button also before
 `holdTicks` ran out. `mineBlock` returns the ticks the mining took. A block mined right after
 another one takes up to 5 ticks longer, as in vanilla.
@@ -44,15 +47,39 @@ try (GameClient.HeldInput sneak = CLIENT.holdBinding("key.sneak")) {
 | Method                               | What it does                                                    |
 |--------------------------------------|-----------------------------------------------------------------|
 | `lookAt(x, y, z)`                    | Turns to a block's center, waits until the crosshair hits it.   |
+| `lookAt(x, y, z, BlockFace)`         | The same, aiming at one side of the block.                      |
 | `lookAtPoint(x, y, z)`               | Turns towards any point without waiting.                        |
 | `useOnBlock(x, y, z)`                | Aims at a block and uses the held item on it.                   |
+| `useOnBlock(x, y, z, BlockFace)`     | The same on one side of the block.                              |
 | `openBlockScreen(x, y, z, Until...)` | The same, then waits for another screen and the conditions.     |
 | `lookAtEntity(uuid)`                 | Aims at the middle of the entity.                               |
 | `attackEntity(uuid)`                 | Aims the same way and attacks.                                  |
 | `teleport(x, y, z)`                  | Moves the player and waits until it arrived.                    |
 
-`lookAtEntity` fails when something else ends up under the crosshair. An overload of `teleport`
-with `yaw` and `pitch` also turns the camera.
+`lookAtEntity` fails when something else ends up under the crosshair. `lookAt` and `useOnBlock`
+throw an `IllegalStateException` naming the block under the crosshair when another block hides the
+target, after about 1.5 s. A face aims at the center of that side of the full block, so thin shapes
+such as fences may be missed. An overload of `teleport` with `yaw` and `pitch` also turns the
+camera.
+
+### Walking
+
+| Method                                 | What it does                                               |
+|----------------------------------------|------------------------------------------------------------|
+| `walkTo(x, y, z)`, `walkTo(Position)`  | Walks in a straight line to the point.                     |
+| `walkAlong(List<Position>)`            | Walks to each point in turn.                               |
+
+Both take `WalkOptions` (`withSprint`, `withSneak`, `withJump`, `withRadius`, `withTimeout`) and
+answer once the last point is reached, with every key released. The walk plans no way around an
+obstacle: it jumps up one block, steps sideways past a corner that blocks one side of the player
+and swims at the surface of water. A player that comes no closer for a second ends the walk with a
+`CommandFailedException` naming the point and the block in front. A point counts as reached within
+`radius` blocks (0.5 by default), so the player rarely stands on it exactly.
+
+```java
+CLIENT.walkAlong(List.of(new Position(5.5, 64, 0.5), new Position(5.5, 64, 5.5)));
+CLIENT.walkTo(new Position(8.5, 64, 2.5), WalkOptions.DEFAULT.withSprint(true));
+```
 
 ## Player, inventory and world
 
@@ -65,6 +92,22 @@ with `yaw` and `pitch` also turns the camera.
 | `inventory()`, `itemCount(item)`                   | Read the inventory or count an item.            |
 | `itemStacks(item)`, `slotOf(item)`                 | Find the stacks or the slot holding an item.    |
 | `clearInventory()`                                 | Empties it, waits until the client shows that.  |
+| `quickMoveSlot(index)`                             | Shift-clicks one slot of the open screen.       |
+| `takeItem(item)`                                   | Moves that item out of the open container.      |
+| `respawn()`                                        | Brings a dead player back, else does nothing.   |
+| `canBreak(x, y, z)`                                | Asks the server if the player may break it.     |
+| `assertUnbreakable(x, y, z)`, `assertBreakable(…)` | Fail when the server answers otherwise.         |
+
+`takeItem` returns how many it took and throws an `IllegalStateException` when the container holds
+none. Between tests and in `ensureWorld` the runner respawns a dead player on its own.
+
+`canBreak` answers within about a tick and breaks nothing, so a protected block no longer needs a
+held attack and a fixed pause. It returns the block, `breakable` and, when it is false, a `reason`:
+`no_block`, `unbreakable_block`, `game_mode`, `operator_block`, `spawn_protection`,
+`outside_world_border` or `refused_by_server`. The last one is a mod or plugin that refuses the
+loader's block break event, as a protected zone does. The server fires that event as for a real
+break, so a listener that acts on it acts on the check too. Reach and the held tool are not checked.
+The check needs the singleplayer host or a server that grants cooperation; a Paper server refuses it.
 
 `giveItem` puts the items into the inventory without a command (`control.inventory.give`).
 `equip` selects the slot with `control.hotbar.select` and gives the item first if the hotbar has
@@ -205,6 +248,7 @@ the `Until` conditions listed below.
 |------------------------------------------------|---------------------------------------------------------|
 | `await(Until...)`                              | Waits until all conditions hold.                        |
 | `awaitAny(Until...)`                           | Waits until one condition holds.                        |
+| `awaitFirst(Until...)`                         | The same, returns the condition that held.              |
 | `tryAwait(Until...)`                           | Like `await`, but answers `false` instead of throwing.  |
 | `assertState(Until...)`, `assertAnyState`      | Check once, throw with expected and actual values.      |
 | `checkState(Until...)`, `checkAnyState`        | Check once and answer the outcome without throwing.     |
@@ -213,6 +257,8 @@ the `Until` conditions listed below.
 | `awaitEntity(query, Predicate)`                | Waits for a matching entity and returns it.             |
 
 A timed-out wait lists, per condition, whether it held and the actual value, plus the open screen.
+A `checkState` that does not hold never becomes the failure in a run's evidence. Waits do not end
+when the player dies; `awaitFirst` with `Until.screen("minecraft:death")` catches that.
 
 ### Screen conditions
 
@@ -223,13 +269,11 @@ A timed-out wait lists, per condition, whether it held and the actual value, plu
 | `Until.screenInstanceOf(className)`                  | The screen is of that class or a subclass.       |
 | `Until.widgetPresent(By)`, `Until.widgetEnabled(By)` | The widget is there, or there and enabled.       |
 | `Until.layoutClean()`                                | The widgets show no layout issue.                |
-| `Until.settled(ticks)`                               | The screen stopped changing for that many ticks. |
 
 `screenInstanceOf` takes class names as `classHierarchy` of `state.screen.get` reports them. Which
 locators the client can resolve for `widgetPresent` and `widgetEnabled` is listed under
 [Finding widgets](#finding-widgets), and the layout checks under
-[Screenshots and Layout Checks](Screenshots-and-Layout-Checks#layout-checks). `settled` also waits
-until no injected action is still queued.
+[Screenshots and Layout Checks](Screenshots-and-Layout-Checks#layout-checks).
 
 ### World and player conditions
 
@@ -242,6 +286,7 @@ until no injected action is still queued.
 | `Until.movedBeyond(distance)`                            | How far the player moved.                 |
 | `Until.rotationWithin(yaw, pitch)`, with `tolerance`     | Where the player looks.                   |
 | `Until.healthAtLeast`, `playerOnFire`                    | Health and fire of the own player.        |
+| `Until.onGround()`, `airAtLeast(airTicks)`               | Footing and breath of the own player.     |
 | `Until.playerEffect`, `playerEffectAbsent`               | Effects of the own player.                |
 | `Until.playerShoulder`, `playerShoulderEmpty`            | What sits on the own player's shoulders.  |
 | `Until.hotbarSlot(slot)`                                 | The selected hotbar slot.                 |
@@ -258,7 +303,9 @@ until no injected action is still queued.
 `chunksRendered` holds once no chunk in view waits to be built and the section of the player is
 fully shown. `movedBeyond` holds once the player is more than `distance` blocks away from the
 position at the request. `rotationWithin` holds while the look direction is within the tolerance
-(1 degree by default), also across the yaw seam.
+(1 degree by default), also across the yaw seam. `airAtLeast` counts air in ticks, 300 is a full
+breath. The player state also reports `air`, `maxAir`, `inWater` and `onClimbable`. Its `moving`
+stays true for a survival player standing on the ground, so wait with `Until.playerStill` instead.
 
 Inventory slot -1 is the carried stack, 0 to 8 the hotbar and 9 to 40 the rest. `blockState` and
 `targetBlockAt` also take a `BlockPosition`. `targetKind` takes `block`, `entity` or `miss`.
@@ -270,18 +317,24 @@ The target's `destroyStage` reads the crack stage and is missing while no block 
 an aborted mining can be measured. `mouseGrabbed` stays false while the toolkit drives the client,
 also during mining.
 
-### Conditions that count from the request
+### Conditions that only work in a wait
 
-`Until.ticksElapsed(ticks)`, `Until.movedBeyond`, `Until.chatMessage`, `Until.eventReceived` and
-`Until.settled` count from the moment the wait was requested, so they only work in a wait.
-`assertState`, `checkState` and `Until.not` reject them.
+These conditions depend on time passing, so they only work in a wait. `assertState`,
+`checkState` and `Until.not` reject them.
 
-| Condition                            | Holds when                                           |
-|--------------------------------------|------------------------------------------------------|
-| `Until.ticksElapsed(ticks)`          | That many ticks have passed.                         |
-| `Until.chatMessage(text)`            | A chat or action bar line contains the text.         |
-| `Until.chatMessageMatching(pattern)` | Such a line matches the regular expression.          |
-| `Until.eventReceived(name)`          | An event, event family or event of your mod arrived. |
+| Condition                            | Holds when                                                  |
+|--------------------------------------|-------------------------------------------------------------|
+| `Until.ticksElapsed(ticks)`          | That many ticks have passed.                                |
+| `Until.chatMessage(text)`            | A chat or action bar line contains the text.                |
+| `Until.chatMessageMatching(pattern)` | Such a line matches the regular expression.                 |
+| `Until.eventReceived(name)`          | An event, event family or event of your mod arrived.        |
+| `Until.settled(ticks)`               | The screen has not changed for that many ticks.             |
+| `Until.playerStill(ticks)`           | The player has not moved for that many ticks.               |
+
+`ticksElapsed`, `movedBeyond`, the chat conditions and `eventReceived` count from the request.
+`settled` counts from the last screen change, so a screen that has been still for long enough holds
+at once; it also waits until no injected action is still queued. `playerStill` counts from the
+request or the last move of the player, whichever came later.
 
 Chat conditions only see messages arriving after the wait started. On the wire `overlay: true`
 matches only the action bar, `false` only the chat. The `lifecycle.resources.reloaded` event fires

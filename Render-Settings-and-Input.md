@@ -141,6 +141,7 @@ operating system. GUI-scaled coordinates are used for every `x` and `y`.
 | `input.mouse.button`    | presses, releases or clicks `left`, `right` or `middle`          |
 | `input.mouse.scroll`    | scrolls by `delta`                                               |
 | `camera.look`           | turns to or by `yaw`/`pitch`, at a block (`lookAt`) or a point   |
+| `camera.track`          | keeps the view on a block, a point or an entity while moving     |
 | `control.player.move`   | holds `forward`, `strafe`, `jump`, `sneak`, `sprint` for `ticks` |
 | `control.hotbar.select` | selects a hotbar slot                                            |
 | `control.releaseAll`    | releases every held key and button and stops a camera turn       |
@@ -162,8 +163,46 @@ and `key.fullscreen` answer `POLICY_DENIED`, because the game reads them from th
 only.
 
 `input.mouse.button` with `x` and `y` needs an open screen. Without them in the world, left
-attacks and right uses the held item on whatever the crosshair points at. `camera.look` with
-`ticks` spreads the turn over that many ticks and answers after the last step.
+attacks and right uses the held item on whatever the crosshair points at.
+
+### Camera turns
+
+`camera.look` with `ticks` (at most 600) spreads the turn over that many ticks, moves it in every
+rendered frame and answers once it arrived. One request describes the whole turn; nothing has to
+be sent while it runs.
+
+| Parameter | Default       | Meaning                                                               |
+|-----------|---------------|-----------------------------------------------------------------------|
+| `easing`  | `ease_in_out` | `linear` turns at an even speed, `ease_in_out` speeds up and slows down |
+| `path`    | `straight`    | `natural` turns like a hand, see below                                |
+
+A `natural` turn lets yaw and pitch arrive at different times on a slightly bent way. The larger
+of the two runs a little past the target, at most 2 degrees, and settles back, and a barely visible
+tremor keeps it from looking machine-made. It still ends exactly on the target, and the same turn
+replays the same curve on every take.
+
+```json
+{"type": "request", "id": "7", "command": "camera.look",
+ "params": {"mode": "absolute", "yaw": 45, "pitch": 10, "ticks": 30, "path": "natural"}}
+```
+
+`camera.track` keeps the view on a target in every rendered frame while the player walks, so a
+character can look at what it walks towards. It takes one of `lookAt` (with `face`),
+`lookAtPoint` or `entity` (a UUID; the track ends when the entity unloads) and answers at once.
+
+| Parameter        | Default | Meaning                                                      |
+|------------------|---------|--------------------------------------------------------------|
+| `smoothingTicks` | `6`     | how far the view lags behind the target, `0` locks onto it   |
+| `durationTicks`  | `0`     | ends the track after that many ticks, `0` keeps it running   |
+| `stop`           | `false` | ends the session's track                                     |
+
+A track also ends with the next `camera.look` or `camera.track` of the same session,
+`control.releaseAll`, the session closing or the world changing.
+
+```json
+{"type": "request", "id": "8", "command": "camera.track",
+ "params": {"entity": "4f7c0a52-1d3e-4b8a-9b0e-2c5d6e7f8a90", "smoothingTicks": 8}}
+```
 
 ### Widget targets
 

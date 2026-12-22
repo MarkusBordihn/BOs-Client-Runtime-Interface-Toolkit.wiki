@@ -151,7 +151,7 @@ byte count, at most 16, followed by its strings. The first byte names the messag
 
 | Byte | Message      | Direction        | Fields                                                  |
 |------|--------------|------------------|---------------------------------------------------------|
-| `0`  | `hello`      | client to server | `int` protocol, currently `6`                           |
+| `0`  | `hello`      | client to server | `int` protocol, currently `7`                           |
 | `1`  | `grant`      | server to client | `int` protocol, list of capability ids, string grant id |
 | `2`  | `revocation` | server to client | string grant id, string reason                          |
 | `3`  | `request`    | client to server | string grant id, `int` request id, byte type, fields    |
@@ -166,7 +166,7 @@ revocation whose grant id is not the active one.
 | `coop.control`        | consent: input, camera, menus and the commands listed above    |
 | `state.block`         | `state.block` and the waits and assertions reading it          |
 | `state.entities`      | `state.entities` and the waits and assertions reading it       |
-| `state.server.player` | `state.server.player.get`, answered by the server              |
+| `state.server.player` | `state.server.player.get` and `.canBreak`, answered by the server |
 | `world.setup`         | the `control.*` commands, answered by the server               |
 
 A response of type `0` is a refusal: string error code (such as `CAPABILITY_UNAVAILABLE`), string
@@ -175,8 +175,8 @@ waits 5 seconds for each one. The toolkit's own servers refuse more than 10 requ
 and player with `RATE_LIMITED`, see [Request limits](Configuration#request-limits). The other
 request and response types are defined in `CoopPayloadCodec` of the core.
 
-A `hello` on the wire is `05 00 00 00 00 06`: the VarInt length 5, the message byte `0` and the
-protocol `6`.
+A `hello` on the wire is `05 00 00 00 00 07`: the VarInt length 5, the message byte `0` and the
+protocol `7`.
 
 ## Joining a server from a test
 

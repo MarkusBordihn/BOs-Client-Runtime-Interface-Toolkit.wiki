@@ -114,7 +114,8 @@ screenshot. `render.settings` can override `show_pointer` and `show_autosave_ind
 session.
 
 `skip_first_launch_hints` closes the accessibility onboarding, ends the tutorial and turns off the
-first join, multiplayer, bundle and Realms hints. The change is saved into the client's options.
+first join, multiplayer, bundle and Realms hints once the client finished loading its resources.
+The change is saved into the client's options.
 
 ### Queues and limits
 

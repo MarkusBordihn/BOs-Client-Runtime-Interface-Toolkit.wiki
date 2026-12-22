@@ -10,6 +10,7 @@ can still be moved by input; only the picture changes.
 | `fixed`  | `addon.camera.detach`                         | Holds one position, yaw and pitch.    |
 | `follow` | `addon.camera.detach` with `"mode": "follow"` | Keeps an offset from a moving entity. |
 | `path`   | `addon.camera.play`                           | Moves along keyframes over ticks.     |
+| `path`   | `addon.camera.move`                           | Moves around a target with presets.   |
 
 The camera commands work in singleplayer only and need a loaded world. Positions are world
 coordinates as the numbers `x`, `y` and `z`, fractions included, and mean the eye of the camera.
@@ -150,7 +151,11 @@ up inside or behind a wall.
 | `holdAfterTicks`  | integer | `0`      | Ticks held on the last keyframe, 0 to 72000.         |
 | `easing`          | string  | `linear` | `linear` or `ease_in_out`.                           |
 | `lookAt`          | object  | none     | A point or an entity every frame faces.              |
+| `shake`           | number  | `0`      | 0 to 1, a handheld unrest on top of the path.        |
 | `showPlayer`      | boolean | `false`  | Draws the player in the view.                        |
+
+`shake` `1` sways the view by up to 1.5 degrees of yaw, 1 degree of pitch and 0.05 blocks. It is
+the same on every take, so two recordings of one path match.
 
 Each keyframe has a required `position` and, without `lookAt`, both `yaw` and `pitch`. A keyframe
 sets `yaw` and `pitch` together or neither; with `lookAt` they are ignored. A `fov` parameter is
@@ -166,6 +171,66 @@ The path runs on game ticks and stops while the game is paused, for example by t
 Between ticks the view is interpolated, so it moves smoothly at any frame rate. After the path the
 view stays on the last keyframe until `addon.camera.release` or the next `detach` or `play`. A new
 `play` replaces a running path, which then ends as `cancelled`.
+
+## Camera moves
+
+`addon.camera.move` places the view around a target and moves it there in one request. The client
+computes every frame; nothing is sent while the move runs. The move starts where the current view
+stands, so the same request fits any scene:
+
+```json
+{"type": "request", "id": "4", "command": "addon.camera.move",
+ "params": {
+   "lookAt": {"entity": "6f1c2b4e-0000-4000-8000-00000000000a"},
+   "presets": ["orbit", "crane"],
+   "durationTicks": 120,
+   "shake": 0.3
+ }}
+```
+
+| Preset     | What it does                                                         |
+|------------|----------------------------------------------------------------------|
+| `orbit`    | Circles the target by 90 degrees.                                    |
+| `push_in`  | Moves closer, to 40 % of the start distance.                         |
+| `pull_out` | Starts at 40 % of the distance and moves back.                       |
+| `truck`    | Slides sideways past the target, half the distance to each side.     |
+| `crane`    | Rises by 4 blocks.                                                   |
+| `flyover`  | Sweeps in from 16 blocks higher, 2.5 times farther and 60 degrees off. |
+| `hover`    | Bobs up and down by 0.15 blocks every 80 ticks.                      |
+
+Presets combine in the given order: `["orbit", "push_in"]` circles while moving closer. Four ranges
+refine them, each an object with `from` and either `to` or `by`:
+
+| Range      | Meaning                                                    | Start                          |
+|------------|------------------------------------------------------------|--------------------------------|
+| `angle`    | The yaw the camera faces the target with.                  | Where the view stands now.     |
+| `distance` | Horizontal blocks from the target, 0.5 to 256.             | The view's distance, 2 to 12.  |
+| `height`   | Blocks above the target.                                   | The view's height, -2 to 8.    |
+| `side`     | Blocks to the right of the line towards the target.        | `0`                            |
+
+A lone `from` keeps what the presets change: `"presets": ["orbit"]` with `"angle": {"from": 0}`
+starts north of the target and turns to `90`. `"distance": {"by": -2}` moves 2 blocks closer.
+
+| Parameter         | Type    | Default       | Meaning                                                  |
+|-------------------|---------|---------------|----------------------------------------------------------|
+| `lookAt`          | object  | -             | Required: the target, a point or an entity as for `play`. |
+| `presets`         | array   | none          | Up to 8 preset names.                                    |
+| `durationTicks`   | integer | -             | Required: 1 to 72000 ticks.                              |
+| `holdBeforeTicks` | integer | `0`           | Ticks held on the start pose.                            |
+| `holdAfterTicks`  | integer | `0`           | Ticks held on the end pose.                              |
+| `easing`          | string  | `ease_in_out` | `linear` or `ease_in_out`.                               |
+| `look`            | string  | `target`      | `target` keeps facing the target, `fixed` the start yaw. |
+| `bob`             | object  | none          | `amplitude` 0 to 4 blocks, `periodTicks`, `axis`.        |
+| `shake`           | number  | `0`           | As for `play`.                                           |
+| `showPlayer`      | boolean | `false`       | Draws the player in the view.                            |
+| `dryRun`          | boolean | `false`       | Answers the poses without moving the view.               |
+
+`bob` takes `periodTicks` from 4 to 2400 (default 80) and `axis` `vertical` or `sideways` (default
+`vertical`), and replaces the `hover` preset. The answer is the camera state of `play` plus `from`
+and `to`, the start and end pose as keyframes without bob and shake; `play` takes them as they are.
+With an entity target, `to` is computed for where the entity stands when the move starts. A move is a
+path: `addon.camera.state` reports it, `release` and a new `play` or `move` cancel it, and it stops
+while the game is paused.
 
 ## Checking a clear sight
 
